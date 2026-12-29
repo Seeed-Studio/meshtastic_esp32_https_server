@@ -4,7 +4,7 @@
 
 New functionality:
 
-–
+* Support for ESP-IDF 6.x / Arduino-ESP32 4.x, which is based on MbedTLS 4.x
 
 Bug fixes:
 

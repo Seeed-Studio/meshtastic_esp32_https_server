@@ -5,13 +5,6 @@
 
 #ifndef HTTPS_DISABLE_SELFSIGNING
 #include <string>
-#include <mbedtls/rsa.h>
-#include <mbedtls/entropy.h>
-#include <mbedtls/ctr_drbg.h>
-#include <mbedtls/pk.h>
-#include <mbedtls/x509.h>
-#include <mbedtls/x509_crt.h>
-#include <mbedtls/x509_csr.h>
 
 #define HTTPS_SERVER_ERROR_KEYGEN 0x0F
 #define HTTPS_SERVER_ERROR_KEYGEN_RNG 0x02

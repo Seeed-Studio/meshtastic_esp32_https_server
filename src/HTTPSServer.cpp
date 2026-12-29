@@ -2,6 +2,11 @@
 
 namespace httpsserver {
 
+#if MBEDTLS_VERSION_MAJOR == 3
+static int httpsServerPsaRandom(void *, unsigned char *output, size_t length) {
+  return psa_generate_random(output, length) == PSA_SUCCESS ? 0 : -1;
+}
+#endif
 
 HTTPSServer::HTTPSServer(SSLCert * cert, const uint16_t port, const uint8_t maxConnections, const in_addr_t bindAddress):
   HTTPServer(port, maxConnections, bindAddress),
@@ -11,17 +16,31 @@ HTTPSServer::HTTPSServer(SSLCert * cert, const uint16_t port, const uint8_t maxC
   mbedtls_ssl_config_init(&_ssl_config);
   mbedtls_x509_crt_init(&_ssl_cert);
   mbedtls_pk_init(&_ssl_pk);
+
+#if MBEDTLS_VERSION_MAJOR >= 3
+  _psaReady = psa_crypto_init() == PSA_SUCCESS;
+  if (!_psaReady) {
+    Serial.println("PSA Crypto initialization failed");
+  }
+#if MBEDTLS_VERSION_MAJOR == 3
+  mbedtls_ssl_conf_rng(&_ssl_config, httpsServerPsaRandom, nullptr);
+#endif
+#else
   mbedtls_entropy_init(&_ssl_entropy);
   mbedtls_ctr_drbg_init(&_ssl_ctr_drbg);
 
   mbedtls_ctr_drbg_seed(&_ssl_ctr_drbg, mbedtls_entropy_func, &_ssl_entropy, nullptr, 0);
   mbedtls_ssl_conf_rng(&_ssl_config, mbedtls_ctr_drbg_random, &_ssl_ctr_drbg);
+#endif
 }
 
 HTTPSServer::~HTTPSServer() {
+  stop();
 
-  mbedtls_ctr_drbg_init(&_ssl_ctr_drbg);
-  mbedtls_entropy_init(&_ssl_entropy);
+#if MBEDTLS_VERSION_MAJOR == 2
+  mbedtls_ctr_drbg_free(&_ssl_ctr_drbg);
+  mbedtls_entropy_free(&_ssl_entropy);
+#endif
   mbedtls_pk_free(&_ssl_pk);
   mbedtls_x509_crt_free(&_ssl_cert);
   mbedtls_ssl_config_free(&_ssl_config);
@@ -34,6 +53,13 @@ uint8_t HTTPSServer::setupSocket() {
   if (isRunning()) {
     return 1;
   }
+
+#if MBEDTLS_VERSION_MAJOR >= 3
+  if (!_psaReady) {
+    Serial.println("PSA Crypto is not initialized");
+    return 0;
+  }
+#endif
 
   int res = mbedtls_ssl_config_defaults(&_ssl_config,
     MBEDTLS_SSL_IS_SERVER, MBEDTLS_SSL_TRANSPORT_STREAM, MBEDTLS_SSL_PRESET_DEFAULT);
@@ -78,9 +104,11 @@ int HTTPSServer::setupCert() {
     return res;
   }
 
-#if ESP_IDF_VERSION_MAJOR > 4
+#if MBEDTLS_VERSION_MAJOR >= 4
+  res = mbedtls_pk_parse_key(&_ssl_pk, _cert->getPKData(), _cert->getPKLength(), nullptr, 0);
+#elif MBEDTLS_VERSION_MAJOR == 3
   res = mbedtls_pk_parse_key(&_ssl_pk, _cert->getPKData(), _cert->getPKLength(), nullptr, 0,
-                             mbedtls_ctr_drbg_random, &_ssl_ctr_drbg);
+                             httpsServerPsaRandom, nullptr);
 #else
   res = mbedtls_pk_parse_key(&_ssl_pk, _cert->getPKData(), _cert->getPKLength(), nullptr, 0);
 #endif

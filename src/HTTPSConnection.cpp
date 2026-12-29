@@ -8,7 +8,7 @@ namespace httpsserver {
 HTTPSConnection::HTTPSConnection(ResourceResolver * resResolver):
   HTTPConnection(resResolver) {
   _sslCreated = false;
-  _socket = 0;
+  _netCtx.fd = -1;
 }
 
 HTTPSConnection::~HTTPSConnection() {
@@ -60,12 +60,12 @@ int HTTPSConnection::initialize(int serverSocketID, mbedtls_ssl_config *sslConfi
     // Build up SSL Connection context if the socket has been created successfully
     if (resSocket >= 0) {
 
-      _socket = resSocket;
+      _netCtx.fd = resSocket;
       _sslCreated = setup(sslConfig);
 
       if (_sslCreated) {
         // Bind SSL to the socket
-        mbedtls_ssl_set_bio(&_ssl, &_socket, mbedtls_net_send, mbedtls_net_recv, NULL);
+        mbedtls_ssl_set_bio(&_ssl, &_netCtx, mbedtls_net_send, mbedtls_net_recv, NULL);
 
         // Perform the handshake
         if (handshake()) {

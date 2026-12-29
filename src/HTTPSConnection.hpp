@@ -7,6 +7,7 @@
 
 // Required for SSL
 #include "mbedtls/ssl.h"
+#include "mbedtls/net_sockets.h"
 #undef read
 
 // Required for sockets
@@ -50,10 +51,12 @@ protected:
   virtual size_t writeBuffer(byte* buffer, size_t length);
 
 private:
+  using HTTPConnection::initialize;
+
   // SSL context for this connection
   mbedtls_ssl_context _ssl;
   bool _sslCreated;
-  int _socket;
+  mbedtls_net_context _netCtx;
 
 };
 
